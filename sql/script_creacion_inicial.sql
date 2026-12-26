@@ -1,30 +1,20 @@
 
- /* -------------------------------------------------------------
-   TRABAJO PRaCTICO - BASE DE DATOS 2C 2026 - GestiOn de Bicicletería
-   Grupo: LOS_BICIBANDIDOS
-   script_creacion_inicial.sql
-   Crea el modelo transaccional en el esquema LOS_BICIBANDIDOS y migra los
-   datos de gd_esquema.Maestra mediante stored procedures.
-   Orden: esquema , tablas -> índices -> stored procedures -> migración -> trigger
-   --------------------------------------------------------------------------- */
+ /* TP Base de Datos 2C 2026 - LOS_BICIBANDIDOS
+   script_creacion_inicial.sql: tablas, indices, migracion y trigger */
 
 USE GD2C_2026;
 GO
 
--- ============================================================================
 -- 1. ESQUEMA
 
 
--- Crea el esquema del grupo, donde se crean todos los objetos del TP
 IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'LOS_BICIBANDIDOS')
 	EXEC ('CREATE SCHEMA LOS_BICIBANDIDOS');
 GO
 
-------------------------------------------------------------------------
--- 2. TABLAS (en orden de dependencias)
------------------------------------------------------------------------------
+-- 2. TABLAS
 
--- Provincias: se cargan desde las provincias de cliente, empleado, local y proveedor
+-- provincias
 CREATE TABLE LOS_BICIBANDIDOS.Provincia (
 	id_provincia INT IDENTITY(1,1),
 	nombre VARCHAR(255) NOT NULL,
@@ -33,7 +23,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Provincia (
 	);
 GO
 
--- Localidades: se identifican por nombre, provincia (puede haber nombres repetidos en distintas provincias)
+-- localidades (hay nombres repetidos en distintas provincias)
 CREATE TABLE LOS_BICIBANDIDOS.Localidad (
 	id_localidad INT IDENTITY(1,1),
 	nombre VARCHAR(255) NOT NULL,
@@ -45,7 +35,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Localidad (
 	);
 GO
 
--- Formas de pago: compartidas por ventas y alquileres
+-- formas de pago
 CREATE TABLE LOS_BICIBANDIDOS.Forma_Pago (
 	id_forma_pago INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -54,7 +44,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Forma_Pago (
 	);
 GO
 
--- Clientes: se identifican por dni, nombre, apellido (en la maestra hay DNI repetidos con distinto nombre)
+-- clientes, dni + nombre + apellido porque hay DNI repetidos
 CREATE TABLE LOS_BICIBANDIDOS.Cliente (
 	id_cliente INT IDENTITY(1,1),
 	nombre VARCHAR(255) NOT NULL,
@@ -72,7 +62,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Cliente (
 	);
 GO
 
--- Marcas: compartidas por modelos de bicicleta, accesorios y repuestos
+-- marcas
 CREATE TABLE LOS_BICIBANDIDOS.Marca (
 	id_marca INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -81,7 +71,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Marca (
 	);
 GO
 
--- Tipos de producto (bicicleta / accesorio), tomados de la maestra
+-- bicicleta / accesorio
 CREATE TABLE LOS_BICIBANDIDOS.Tipo_Producto (
 	id_tipo_producto INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -90,7 +80,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Tipo_Producto (
 	);
 GO
 
--- Categorías de bicicleta (MTB, Gravel, Urbana/Paseo, etc.)
+-- MTB, Gravel, Urbana, etc
 CREATE TABLE LOS_BICIBANDIDOS.Categoria_Bicicleta (
 	id_categoria_bicicleta INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -99,7 +89,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Categoria_Bicicleta (
 	);
 GO
 
--- Categorías de accesorio
+-- categorias de accesorio
 CREATE TABLE LOS_BICIBANDIDOS.Categoria_Accesorio (
 	id_categoria_accesorio INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -108,8 +98,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Categoria_Accesorio (
 	);
 GO
 
--- Modelos de bicicleta: se identifican por nombre + rodado + cuadro + color + marca + categorIa.
--- rodado, cuadro y color son NOT NULL porque en la maestra ningún modelo los tiene vacIos
+-- modelos de bici
 CREATE TABLE LOS_BICIBANDIDOS.Modelo (
 	id_modelo INT IDENTITY(1,1),
 	nombre VARCHAR(255) NOT NULL,
@@ -127,7 +116,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Modelo (
 	);
 GO
 
--- Productos vendibles (supertipo de Bicicleta y Accesorio). El precio no puede ser negativo
+-- productos (bicis y accesorios)
 CREATE TABLE LOS_BICIBANDIDOS.Producto (
 	cod_producto VARCHAR(255) NOT NULL,
 	nombre VARCHAR(255) NOT NULL,
@@ -141,7 +130,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Producto (
 	);
 GO
 
--- Bicicletas (subtipo de Producto): garantIa en meses y modelo
+-- bicicletas, garantIa en meses
 CREATE TABLE LOS_BICIBANDIDOS.Bicicleta (
 	cod_producto VARCHAR(255) NOT NULL,
 	meses_garantia INT NOT NULL,
@@ -155,7 +144,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Bicicleta (
 	);
 GO
 
--- Accesorios (subtipo de Producto): talle y color opcionales, marca y categoría obligatorias
+-- accesorios, talle y color pueden faltar
 CREATE TABLE LOS_BICIBANDIDOS.Accesorio (
 	cod_producto VARCHAR(255) NOT NULL,
 	talle VARCHAR(255),
@@ -172,7 +161,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Accesorio (
 	);
 GO
 
--- Locales de la bicicleterIa, identificados por su nombre
+-- locales
 CREATE TABLE LOS_BICIBANDIDOS.Local (
 	id_local INT IDENTITY(1,1),
 	nombre VARCHAR(255) NOT NULL,
@@ -187,7 +176,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Local (
 	);
 GO
 
--- Puestos de los empleados
+-- puestos
 CREATE TABLE LOS_BICIBANDIDOS.Puesto (
 	id_puesto INT IDENTITY(1,1),
 	nombre VARCHAR(255) NOT NULL,
@@ -196,7 +185,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Puesto (
 	);
 GO
 
--- Empleados: se identifican por DNI. cada empleado pertenece a un Unico local
+-- empleados, cada uno en un Unico local
 CREATE TABLE LOS_BICIBANDIDOS.Empleado (
 	id_empleado INT IDENTITY(1,1),
 	nombre VARCHAR(255) NOT NULL,
@@ -221,7 +210,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Empleado (
 	);
 GO
 
--- Estados possibles de una biciceta de alquiler (disponible, alquilada, de baja)
+-- Estados possibles de una biciceta de alquiler
 CREATE TABLE LOS_BICIBANDIDOS.Estado_Bici_Alquiler (
 	id_estado_bici_alquiler INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -230,7 +219,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Estado_Bici_Alquiler (
 	);
 GO
 
--- Flota de alquiler: bicicletas identificadas por nro de serie 
+-- bicis para alquilar
 CREATE TABLE LOS_BICIBANDIDOS.Bicicleta_Alquiler (
 	id_bicicleta_alquiler INT IDENTITY(1,1),
 	nro_serie VARCHAR(255) NOT NULL,
@@ -252,7 +241,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Bicicleta_Alquiler (
 	);
 GO
 
--- Estados posibles de un alquiler (reservado, en curso, devuelto, vencido)
+-- estados de un alquiler
 CREATE TABLE LOS_BICIBANDIDOS.Estado_Alquiler (
 	id_estado_alquiler INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -261,8 +250,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Estado_Alquiler (
 	);
 GO
 
--- Alquileres: nro_alquiler identifica al alquiler. El local se obtiene a traves de la bicicleta.
--- La devolucion real puede ser NULL (alquiler en curso). Sin CHECK de fechas: la maestra puede traer fechas invertidas
+-- alquileres, sin CHECK de fechas porque en la maestra puede haber invertidas
 CREATE TABLE LOS_BICIBANDIDOS.Alquiler (
 	id_alquiler INT IDENTITY(1,1),
 	nro_alquiler INT NOT NULL,
@@ -291,8 +279,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Alquiler (
 	);
 GO
 
--- Ventas: cabecera de cada venta. nro_venta identifica a la venta.
--- El local se obtiene a traves del empleado (en la maestra coincide siempre con el local del empleado)
+-- ventas, el local sale del empleado
 CREATE TABLE LOS_BICIBANDIDOS.Venta (
 	id_venta INT IDENTITY(1,1),
 	nro_venta INT NOT NULL,
@@ -313,7 +300,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Venta (
 	);
 GO
 
--- Detalle de venta: ID propio porque un mismo producto puede repetirse dentro de una venta
+-- detalle, con ID propio porque se repiten productos en una venta
 CREATE TABLE LOS_BICIBANDIDOS.Detalle_Venta (
 	id_detalle_venta INT IDENTITY(1,1),
 	id_venta INT NOT NULL,
@@ -332,7 +319,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Detalle_Venta (
 	);
 GO
 
--- Categorias de repuesto
+-- categorias de repuesto
 CREATE TABLE LOS_BICIBANDIDOS.Categoria_Repuesto (
 	id_categoria_repuesto INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -341,7 +328,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Categoria_Repuesto (
 	);
 GO
 
--- Estados posibles de una reparación
+-- estados de reparacion
 CREATE TABLE LOS_BICIBANDIDOS.Estado_Reparacion (
 	id_estado_reparacion INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -350,7 +337,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Estado_Reparacion (
 	);
 GO
 
--- Proveedores: se identifican por CUIT
+-- proveedores
 CREATE TABLE LOS_BICIBANDIDOS.Proveedor (
 	id_proveedor INT IDENTITY(1,1),
 	razon_social VARCHAR(255) NOT NULL,
@@ -366,8 +353,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Proveedor (
 	);
 GO
 
--- Repuestos usados en reparaciones, con su categoria. El precio no puede ser negativo.
--- No lleva marca: en la maestra Marca_Marca de las filas de reparación es la marca de la bicicleta reparada
+-- repuestos, sin marca porque la de la maestra es la de la bici
 CREATE TABLE LOS_BICIBANDIDOS.Repuesto (
 	cod_repuesto VARCHAR(255) NOT NULL,
 	descripcion VARCHAR(255) NOT NULL,
@@ -381,8 +367,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Repuesto (
 	);
 GO
 
--- Compras a proveedores: cabecera. nro_compra identifica a la compra.
--- El local se obtiene a traves del empleado (een la maestra coincide siempre con el local del empleado)
+-- compras, el local sale del empleado
 CREATE TABLE LOS_BICIBANDIDOS.Compra (
 	id_compra INT IDENTITY(1,1),
 	nro_compra INT NOT NULL,
@@ -400,8 +385,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Compra (
 	);
 GO
 
--- Detalle de compra: ID propio para migrar cada renglon tal cual esta en la maestra.
--- El subtotal es una columna calculada (cantidad * precio_unitario): la maestra no lo trae y no se inventa el dato,.
+-- detalle de compra, el subtotal se calcula
 CREATE TABLE LOS_BICIBANDIDOS.Detalle_Compra (
 	id_detalle_compra INT IDENTITY(1,1),
 	id_compra INT NOT NULL,
@@ -419,8 +403,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Detalle_Compra (
 	);
 GO
 
--- Reparaciones: cabecera. nro_reparacion identifica a la reparacion.
--- El local se obtiene a través del empleado (en la maestra coincide siempre con el local del empleado)
+-- reparaciones
 CREATE TABLE LOS_BICIBANDIDOS.Reparacion (
 	id_reparacion INT IDENTITY(1,1),
 	nro_reparacion INT NOT NULL,
@@ -450,7 +433,7 @@ CREATE TABLE LOS_BICIBANDIDOS.Reparacion (
 	);
 GO
 
--- Repuestos usados en cada reparacion: ID propio para migrar cada renglon tal cual (sin agrupar)
+-- repuestos usados en cada reparacion
 CREATE TABLE LOS_BICIBANDIDOS.Reparacion_Repuesto (
 	id_reparacion_repuesto INT IDENTITY(1,1),
 	id_reparacion INT NOT NULL,
@@ -469,77 +452,71 @@ CREATE TABLE LOS_BICIBANDIDOS.Reparacion_Repuesto (
 	);
 GO
 
-----------------------------------------------------------------------------
------------------------------------------------------------------------------
--- 3. iNDICES sobre FKs usadas en JOINs; 
-------------------------------------------------------------------------------
-------------------------------------------------------------------------------
+-- 3. iNDICES sobre las FKs de los JOINs
 
--- Busqueda de clientes por localidad
+-- clientes
 CREATE INDEX IX_Cliente_Localidad ON LOS_BICIBANDIDOS.Cliente (id_localidad);
--- JOINs de ventas con cliente, empleado y forma de pago
+-- ventas
 CREATE INDEX IX_Venta_Cliente ON LOS_BICIBANDIDOS.Venta (id_cliente);
 CREATE INDEX IX_Venta_Empleado ON LOS_BICIBANDIDOS.Venta (id_empleado);
 CREATE INDEX IX_Venta_Forma_Pago ON LOS_BICIBANDIDOS.Venta (id_forma_pago);
--- JOINs del detalle con su venta y su producto
+-- detalle de venta
 CREATE INDEX IX_Detalle_Venta_Venta ON LOS_BICIBANDIDOS.Detalle_Venta (id_venta);
 CREATE INDEX IX_Detalle_Venta_Producto ON LOS_BICIBANDIDOS.Detalle_Venta (cod_producto);
 GO
 
--- JOINs de modelo con su marca y categoria
+-- modelo
 CREATE INDEX IX_Modelo_Marca ON LOS_BICIBANDIDOS.Modelo (id_marca);
 CREATE INDEX IX_Modelo_Categoria ON LOS_BICIBANDIDOS.Modelo (id_categoria_bicicleta);
--- JOIN de bicicleta con su modelo
+-- bicicleta
 CREATE INDEX IX_Bicicleta_Modelo ON LOS_BICIBANDIDOS.Bicicleta (id_modelo);
--- JOINs de accesorio con su marca y categoria
+-- accesorio
 CREATE INDEX IX_Accesorio_Marca ON LOS_BICIBANDIDOS.Accesorio (id_marca);
 CREATE INDEX IX_Accesorio_Categoria ON LOS_BICIBANDIDOS.Accesorio (id_categoria_accesorio);
 GO
 
--- Local por localidad
+-- local
 CREATE INDEX IX_Local_Localidad ON LOS_BICIBANDIDOS.Local (id_localidad);
--- Empleado por local, puesto y localidad
+-- empleado
 CREATE INDEX IX_Empleado_Local ON LOS_BICIBANDIDOS.Empleado (id_local);
 CREATE INDEX IX_Empleado_Puesto ON LOS_BICIBANDIDOS.Empleado (id_puesto);
 CREATE INDEX IX_Empleado_Localidad ON LOS_BICIBANDIDOS.Empleado (id_localidad);
--- Bicicleta de alquiler por local, modelo y estado
+-- bici de alquiler
 CREATE INDEX IX_Bicicleta_Alquiler_Local ON LOS_BICIBANDIDOS.Bicicleta_Alquiler (id_local);
 CREATE INDEX IX_Bicicleta_Alquiler_Modelo ON LOS_BICIBANDIDOS.Bicicleta_Alquiler (id_modelo);
 CREATE INDEX IX_Bicicleta_Alquiler_Estado ON LOS_BICIBANDIDOS.Bicicleta_Alquiler (id_estado_bici_alquiler);
--- Alquileres de una bicicleta ordenados por fecha: lo usa el trigger de solapamiento
+-- este lo usa el trigger
 CREATE INDEX IX_Alquiler_Bicicleta_Fecha ON LOS_BICIBANDIDOS.Alquiler (id_bicicleta_alquiler, fecha_inicio);
--- Alquiler por cliente, empleado, forma de pago y estado
+-- alquiler
 CREATE INDEX IX_Alquiler_Cliente ON LOS_BICIBANDIDOS.Alquiler (id_cliente);
 CREATE INDEX IX_Alquiler_Empleado ON LOS_BICIBANDIDOS.Alquiler (id_empleado);
 CREATE INDEX IX_Alquiler_Forma_Pago ON LOS_BICIBANDIDOS.Alquiler (id_forma_pago);
 CREATE INDEX IX_Alquiler_Estado ON LOS_BICIBANDIDOS.Alquiler (id_estado_alquiler);
 GO
 
--- Proveedor por localidad
+-- proveedor
 CREATE INDEX IX_Proveedor_Localidad ON LOS_BICIBANDIDOS.Proveedor (id_localidad);
--- Repuesto por categoria
+-- repuesto
 CREATE INDEX IX_Repuesto_Categoria ON LOS_BICIBANDIDOS.Repuesto (id_categoria_repuesto);
--- Compras por proveedor y empleado
+-- compras
 CREATE INDEX IX_Compra_Proveedor ON LOS_BICIBANDIDOS.Compra (id_proveedor);
 CREATE INDEX IX_Compra_Empleado ON LOS_BICIBANDIDOS.Compra (id_empleado);
--- Detalle de compra por compra y producto
+-- detalle de compra
 CREATE INDEX IX_Detalle_Compra_Compra ON LOS_BICIBANDIDOS.Detalle_Compra (id_compra);
 CREATE INDEX IX_Detalle_Compra_Producto ON LOS_BICIBANDIDOS.Detalle_Compra (cod_producto);
--- Reparaciones por cliente, empleado, modelo y estado
+-- reparaciones
 CREATE INDEX IX_Reparacion_Cliente ON LOS_BICIBANDIDOS.Reparacion (id_cliente);
 CREATE INDEX IX_Reparacion_Empleado ON LOS_BICIBANDIDOS.Reparacion (id_empleado);
 CREATE INDEX IX_Reparacion_Modelo ON LOS_BICIBANDIDOS.Reparacion (id_modelo);
 CREATE INDEX IX_Reparacion_Estado ON LOS_BICIBANDIDOS.Reparacion (id_estado_reparacion);
--- Repuestos de reparación por reparacion y por repuesto
+-- repuestos de cada reparacion
 CREATE INDEX IX_Reparacion_Repuesto_Reparacion ON LOS_BICIBANDIDOS.Reparacion_Repuesto (id_reparacion);
 CREATE INDEX IX_Reparacion_Repuesto_Repuesto ON LOS_BICIBANDIDOS.Reparacion_Repuesto (cod_repuesto);
 GO
 
------------------------------------------------------------------------------------
 -- 4. STORED PROCEDURES DE MIGRACION
---------------------------------------------------------------------------------------
 
--- Migra las provincias desde las 4 fuentes (cliente, empleado, local, proveedor). UNION elimina duplicados
+-- provincias, salen de 4 columnas distintas
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_provincia
 AS
 BEGIN
@@ -555,7 +532,7 @@ BEGIN
 END
 GO
 
--- Migra las localidades (nombre y provincia) desde las 4 fuentes y les asigna su provincia
+-- localidades
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_localidad
 AS
 BEGIN
@@ -579,7 +556,7 @@ BEGIN
 END
 GO
 
--- Migra las formas de pago distintas
+-- formas de pago
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_forma_pago
 AS
 BEGIN
@@ -591,7 +568,7 @@ BEGIN
 END
 GO
 
--- Migra los clientes, identificados por dni ,nombre y apellido (sus datos son consistentes en la maestra)
+-- clientes
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_cliente
 AS
 BEGIN
@@ -610,7 +587,7 @@ BEGIN
 END
 GO
 
--- Migra las marcas distintas (incluye las de repuestos, que usan la misma columna)
+-- marcas
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_marca
 AS
 BEGIN
@@ -622,7 +599,7 @@ BEGIN
 END
 GO
 
--- Migra los tipos de producto desde la maestra (no se cargan valores a mano)
+-- tipos de producto
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_tipo_producto
 AS
 BEGIN
@@ -634,7 +611,7 @@ BEGIN
 END
 GO
 
--- Migra las categorias de bicicleta distintas
+-- categorias de bici
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_categoria_bicicleta
 AS
 BEGIN
@@ -646,7 +623,7 @@ BEGIN
 END
 GO
 
--- Migra las categorias de accesorio distintas
+-- categorias de accesorio
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_categoria_accesorio
 AS
 BEGIN
@@ -658,7 +635,7 @@ BEGIN
 END
 GO
 
--- Migra los modelos de bicicleta con su marca y categoría
+-- modelos
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_modelo
 AS
 BEGIN
@@ -676,7 +653,7 @@ BEGIN
 END
 GO
 
--- Migra los productos con su tipo, tomado de la columna de tipo de la maestra
+-- productos
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_producto
 AS
 BEGIN
@@ -692,7 +669,7 @@ BEGIN
 END
 GO
 
--- Migra las bicicletas. El modelo se busca por sus 6 atributos para no duplicar filas
+-- bicis, el modelo se busca por los 6 atributos
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_bicicleta
 AS
 BEGIN
@@ -715,7 +692,7 @@ BEGIN
 END
 GO
 
--- Migra los accesorios con su marca y categoría
+-- accesorios
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_accesorio
 AS
 BEGIN
@@ -733,7 +710,7 @@ BEGIN
 END
 GO
 
--- Migra los locales distintos con su localidad (nombre , provincia)
+-- locales
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_local
 AS
 BEGIN
@@ -750,7 +727,7 @@ BEGIN
 END
 GO
 
--- Migra los puestos distintos de los empleados
+-- puestos
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_puesto
 AS
 BEGIN
@@ -762,9 +739,7 @@ BEGIN
 END
 GO
 
--- Migra los empleados con su puesto, su local y su localidad (nombre y provincia).
--- El local se toma de ventas, compras y reparaciones: en las filas de alquiler el local es el de la
--- bicicleta y los empleados aparecen en los 5 locales (inconsistencia que pusimos en Estrategia)
+-- empleados, el local no se saca de alquileres porque ahi es el de la bici
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_empleado
 AS
 BEGIN
@@ -788,7 +763,7 @@ BEGIN
 END
 GO
 
--- Migra los estados distintos de las bicicletas de alquiler
+-- estados de las bicis
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_estado_bici_alquiler
 AS
 BEGIN
@@ -800,7 +775,7 @@ BEGIN
 END
 GO
 
--- Migra la flota de alquiler con su local, su modelo (por sus 4 atributos) y su estado
+-- bicis de alquiler
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_bicicleta_alquiler
 AS
 BEGIN
@@ -821,7 +796,7 @@ BEGIN
 END
 GO
 
--- Migra los estados distintos de los alquileres
+-- estados de alquiler
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_estado_alquiler
 AS
 BEGIN
@@ -833,7 +808,7 @@ BEGIN
 END
 GO
 
--- Migra los alquileres. Cliente por dni + nombre + apellido, bicicleta por nro de serie
+-- alquileres
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_alquiler
 AS
 BEGIN
@@ -857,7 +832,7 @@ BEGIN
 END
 GO
 
--- Migra la cabecera de cada venta. nro_venta identifica a la venta
+-- ventas
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_venta
 AS
 BEGIN
@@ -877,7 +852,7 @@ BEGIN
 END
 GO
 
--- Migra cada renglopn de venta tal cual esta en la maestra (sin DISTINCT: hay productos repetidos dentro de una venta)
+-- cada renglopn de venta, sin DISTINCT porque hay repetidos
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_detalle_venta
 AS
 BEGIN
@@ -894,7 +869,7 @@ BEGIN
 END
 GO
 
--- Migra las categorias de repuesto distintas
+-- categorias de repuesto
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_categoria_repuesto
 AS
 BEGIN
@@ -906,7 +881,7 @@ BEGIN
 END
 GO
 
--- Migra los estados de reparacion distintos
+-- estados de reparacion
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_estado_reparacion
 AS
 BEGIN
@@ -918,7 +893,7 @@ BEGIN
 END
 GO
 
--- Migra los proveedores con su localidad (nombre y provincia)
+-- proveedores
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_proveedor
 AS
 BEGIN
@@ -936,7 +911,7 @@ BEGIN
 END
 GO
 
--- Migra los repuestos con su categoria (sin marca: la de la maestra corresponde a la bicicleta reparada)
+-- repuestos
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_repuesto
 AS
 BEGIN
@@ -952,7 +927,7 @@ BEGIN
 END
 GO
 
--- Migra la cabecera de cada compra con su empleado y su proveedor
+-- compras
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_compra
 AS
 BEGIN
@@ -969,7 +944,7 @@ BEGIN
 END
 GO
 
--- Migra cada renglon de compra tal cual esta en la maestra
+-- detalle de compra
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_detalle_compra
 AS
 BEGIN
@@ -986,7 +961,7 @@ BEGIN
 END
 GO
 
--- Migra la cabecera de cada reparacion. Cliente por dni, nombre, apellido y modelo por sus atributos
+-- reparaciones
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_reparacion
 AS
 BEGIN
@@ -1016,7 +991,7 @@ BEGIN
 END
 GO
 
--- Migra cada repuesto usado en una reparacion tal cual esta en la maestra (sin agrupar ni modificar)
+-- repuestos usados
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_reparacion_repuesto
 AS
 BEGIN
@@ -1034,8 +1009,7 @@ BEGIN
 END
 GO
 
--- Ejecuta toda la migración en orden de dependencias dentro de una transacción:
--- si algun paso falla, se deshace todo y se informa el error
+-- corre toda la migracion, si algo falla vuelve todo atras
 CREATE PROCEDURE LOS_BICIBANDIDOS.migrar_todo
 AS
 BEGIN
@@ -1081,21 +1055,14 @@ BEGIN
 END
 GO
 
---------------------------------------------------------------------------------
 -- 5. MIGRACIÓN
---------------------------------------------------------------------------------
 
--- Ejecuta la migración completa desde la tabla maestra
 EXEC LOS_BICIBANDIDOS.migrar_todo;
 GO
 
----------------------------------------------------------------------------
--- 6. TRIGGERS (se crean después de migrar: controlan los datos nuevos)
------------------------------------------------------------------------------
+-- 6. TRIGGER
 
--- Lo tuvimos que implementar ya que
--- Impide que una misma bicicleta quede alquilada a dos clientes en periodos que se superponen.
--- El fin de un alquiler es la devolución real o, si todavía no se devolvió, la fecha pactada
+-- para que una bici no quede alquilada dos veces en las mismas fechas
 CREATE TRIGGER LOS_BICIBANDIDOS.TR_Alquiler_Sin_Solapamiento
 ON LOS_BICIBANDIDOS.Alquiler
 AFTER INSERT, UPDATE

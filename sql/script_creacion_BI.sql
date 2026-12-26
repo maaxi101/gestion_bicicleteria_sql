@@ -1,29 +1,19 @@
-﻿/* -------------------------------------------------------------
-   TRABAJO PRÁCTICO - BASE DE DATOS 2C 2026 - Gestión de Bicicletería
-   Grupo: LOS_BICIBANDIDOS
-   script_creacion_BI.sql
-   Crea el modelo de Inteligencia de Negocios (prefijo BI_) en el esquema
-   LOS_BICIBANDIDOS y lo carga desde el modelo transaccional ya migrado
-   (nunca desde la maestra) mediante stored procedures.
-   --------------------------------------------------------------------------- */
+﻿/* TP Base de Datos 2C 2026 - LOS_BICIBANDIDOS
+   script_creacion_BI.sql: modelo BI, se carga desde el transaccional */
 
--- Base de datos de la cátedra sobre la que se crea el modelo BI
 USE GD2C_2026;
 GO
 
--- 1. ESQUEMA (ya existe desde script_creacion_inicial.sql; se verifica igual)
+-- 1. esquema (por si no existe)
 
 
 IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'LOS_BICIBANDIDOS')
 	EXEC ('CREATE SCHEMA LOS_BICIBANDIDOS');
 GO
 
-----------------------------------------------------------------------------
 -- 2. DIMENSIONES
--- -----------------------------------------------------------------------------
 
--- Tiempo a nivel mes. id_tiempo = anio*100 + mes, así los hechos lo calculan
--- directo desde la fecha sin JOIN. Solo se cargan los meses con operaciones
+-- tiempo por mes, id = anio*100 + mes
 CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Tiempo (
 	id_tiempo INT NOT NULL,
 	anio INT NOT NULL,
@@ -34,8 +24,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Tiempo (
 	);
 GO
 
--- Rangos etarios del enunciado. edadd_desde / edad_hasta permiten asignar el
--- rango con un BETWEEN en vez de un CASE fijo.
+-- rangos etarios del enunciado
 CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Rango_Etario (
 	id_rango_etario INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -46,7 +35,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Rango_Etario (
 	);
 GO
 
--- Tipo de producto (bicicleta / accesorio), tomado de Tipo_Producto
+-- bicicleta / accesorio
 CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Tipo_Producto (
 	id_tipo_producto INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -55,7 +44,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Tipo_Producto (
 	);
 GO
 
--- Local con su localidad y provincia desnormalizadas (Local + Localidad + Provincia)
+-- local con localidad y provincia
 CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Local (
 	id_local INT IDENTITY(1,1),
 	nombre VARCHAR(255) NOT NULL,
@@ -66,7 +55,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Local (
 	);
 GO
 
--- Categoría de bicicleta, tomada de Categoria_Bicicleta
+-- categoria de bici
 CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Categoria_Bicicleta (
 	id_categoria_bicicleta INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -75,7 +64,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Categoria_Bicicleta (
 	);
 GO
 
--- Categoría de repuesto, tomada de Categoria_Repuesto
+-- categoria de repuesto
 CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Categoria_Repuesto (
 	id_categoria_repuesto INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -84,7 +73,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Categoria_Repuesto (
 	);
 GO
 
--- Tipo de ingreso de una reparacion (Mano de Obra / Repuestos), segun enunciado
+-- mano de obra / repuestos
 CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Tipo_Ingreso_Reparacion (
 	id_tipo_ingreso INT IDENTITY(1,1),
 	descripcion VARCHAR(255) NOT NULL,
@@ -92,12 +81,8 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Dim_Tipo_Ingreso_Reparacion (
 	CONSTRAINT UQ_BI_Dim_Tipo_Ingreso_Reparacion_Descripcion UNIQUE (descripcion)
 	);
 GO
-----------------------------------------------------
 -- 3 HECHOS
--------------------------------------------
--- la CORRECION Ventas: un unico hecho por operacion. Una fila por mes x local (del empleado) x
--- tipo de producto x rango etario del cliente a la fecha de venta. importe = suma de
--- Detalle_Venta.subtotal: es la unica fuente de facturación de ventas del modelo.
+-- la CORRECION Ventas: un unico hecho por operacion
 
 CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Venta (
 	id_tiempo INT NOT NULL,
@@ -120,9 +105,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Venta (
 	);
 GO
 
--- Alquileres: una fila por mes de inicio x local (de la bicicleta) x categoría de
--- bici (del modelo) x rango etario. horas = suma de horas reales (solo alquileres
--- con devolución real no nula y >= inicio)
+-- alquileres, horas solo de los devueltos
 CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Alquiler (
 	id_tiempo INT NOT NULL,
 	id_local INT NOT NULL,
@@ -144,11 +127,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Alquiler (
 	);
 GO
 
--- Reparaciones: una fila por mes de ingreso x local (del empleado) x categoría de
--- bici reparada x rango etario. desvio_dias = suma de (real - estimada) con signo;
--- desvio_abs_dias = suma en valor absoluto; ambos solo con las dos fechas cargadas,
--- y cantidad_con_entrega es su denominador. No guarda importe: la facturación de
--- reparaciones está solo en BI_Hecho_Reparacion_Ingreso (una sola fuente)
+-- reparaciones, desvio = real - estimada
 CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Reparacion (
 	id_tiempo INT NOT NULL,
 	id_local INT NOT NULL,
@@ -170,10 +149,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Reparacion (
 	);
 GO
 
--- Ingresos de reparaciones por tipo: una fila por mes de ingreso x local x tipo de
--- ingreso. importe = suma de precio_mano_obra (fila Mano de Obra) o suma de los
--- subtotales de Reparacion_Repuesto (fila Repuestos). Es la única fuente de
--- facturación de reparaciones del modelo (vistas 8 y 11)
+-- lo que se cobro en reparaciones por tipo
 CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Reparacion_Ingreso (
 	id_tiempo INT NOT NULL,
 	id_local INT NOT NULL,
@@ -189,10 +165,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Reparacion_Ingreso (
 	);
 GO
 
--- Repuestos usados en reparaciones: una fila por mes de ingreso de la reparación x
--- local x categoría de repuesto. unidades = suma de cantidades usadas. No guarda
--- importe ni cantidad de reparaciones: el importe está en BI_Hecho_Reparacion_Ingreso
--- y el conteo de reparaciones en BI_Hecho_Reparacion (una sola fuente por medida)
+-- repuestos usados
 CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Reparacion_Repuesto (
 	id_tiempo INT NOT NULL,
 	id_local INT NOT NULL,
@@ -209,10 +182,7 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Reparacion_Repuesto (
 	);
 GO
 
--- Compras: un único hecho por operación. Una fila por mes x local (del empleado) x
--- tipo de producto. importe = suma de cantidad * precio_unitario del detalle: es la
--- única fuente de importe de compras del modelo. cantidad_compras = compras que
--- incluyen ese tipo (se suma entre meses y locales, pero no entre tipos)
+-- compras
 CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Compra (
 	id_tiempo INT NOT NULL,
 	id_local INT NOT NULL,
@@ -231,16 +201,9 @@ CREATE TABLE LOS_BICIBANDIDOS.BI_Hecho_Compra (
 	);
 GO
 
------------------------------------------------------------------------------
 -- 4. FUNCIÓN AUXILIAR
--------------------------------------------------------------------------------
 
--- Devuelve el rango etario de un cliente a la fecha del hecho, no hoy.
--- Edad = años cumplidos: DATEDIFF de años menos 1 si a esa fecha todavía no
--- había cumplido años. Es una función inline (de tabla) para que el optimizador
--- la expanda en el SELECT y no se ejecute fila por fila. Si la fecha de
--- nacimiento es NULL no devuelve filas y el CROSS APPLY excluye la operación
--- (en la maestra no hay clientes sin fecha de nacimiento)
+-- rango etario del cliente a la fecha del hecho, no la de hoy
 CREATE FUNCTION LOS_BICIBANDIDOS.BI_rango_etario_en_fecha
 	(@fecha_nacimiento DATETIME2(6), @fecha DATETIME2(6))
 RETURNS TABLE
@@ -258,12 +221,9 @@ RETURN (
 );
 GO
 
------------------------------------------------------------------------------
 -- 5 STORED PROCEDURES DE CARGA 
--------------------------------------------------------------------------------
 
--- Carga los meses con operaciones: union de año/mes de ventas, inicio de
--- alquileres, ingreso de reparaciones y compras (UNION elimina duplicados)
+-- meses que tuvieron operaciones
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_dim_tiempo
 AS
 BEGIN
@@ -286,9 +246,7 @@ BEGIN
 END
 GO
 
--- Carga los 4 rangos del enunciado. El borde va al rango inferior: "menores de 25
--- inclusive" incluye al 25 y "mayores de 50" excluye al 50, así que 25 -> rango 1,
--- 35 -> rango 2 y 50 -> rango 3
+-- el borde va al rango de abajo (25 -> rango 1)
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_dim_rango_etario
 AS
 BEGIN
@@ -302,7 +260,7 @@ BEGIN
 END
 GO
 
--- Carga los tipos de producto del transaccional
+-- tipos de producto
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_dim_tipo_producto
 AS
 BEGIN
@@ -313,7 +271,7 @@ BEGIN
 END
 GO
 
--- Carga los locales con su localidad y provincia
+-- locales
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_dim_local
 AS
 BEGIN
@@ -326,7 +284,7 @@ BEGIN
 END
 GO
 
--- Carga las categorías de bicicleta del transaccional
+-- categorias de bici
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_dim_categoria_bicicleta
 AS
 BEGIN
@@ -337,7 +295,7 @@ BEGIN
 END
 GO
 
--- Carga las categorías de repuesto del transaccional
+-- categorias de repuesto
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_dim_categoria_repuesto
 AS
 BEGIN
@@ -348,7 +306,7 @@ BEGIN
 END
 GO
 
--- Carga los 2 tipos de ingreso de reparación definidos en el enunciado
+-- los 2 tipos del enunciado
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_dim_tipo_ingreso_reparacion
 AS
 BEGIN
@@ -358,11 +316,7 @@ BEGIN
 END
 GO
 
--- Carga el hecho de ventas desde Detalle_Venta. Local = el del empleado que vendi;
--- rango etario = edad del cliente a la fecha de la venta. cantidad_ventas cuenta
--- ventas distintas con al menos un renglón de ese tipo; importe suma subtotales.
--- En 16.522 ventas Venta.total difiere en + O - 0,02 de la suma de sus subtotales; el
--- modelo usa los subtotales y no se corrige ningún dato (Estrategia, inconsistencia 8)
+-- ventas, se usa el subtotal porque el total a veces difiere en centavos
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_hecho_venta
 AS
 BEGIN
@@ -388,11 +342,7 @@ BEGIN
 END
 GO
 
--- Carga los alquileres. Local = el de la bicicleta (el empleado puede ser de otro
--- local, inconsistencia 4 de Estrategia). Las horas se calculan en minutos / 60
--- solo si hay devolución real y no es anterior al inicio; si no, aportan 0 horas y
--- 0 al denominador. No se usa la fecha
--- pactada como reemplazo: serían horas pactadas, no horas de alquiler
+-- alquileres, el local es el de la bici. sin devolucion suma 0 horas
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_hecho_alquiler
 AS
 BEGIN
@@ -426,10 +376,7 @@ BEGIN
 END
 GO
 
--- Carga la cabecera de reparaciones. Mes = fecha de ingreso (unica fecha NOT NULL
--- .El desvio (real - estimada, en dias, con
--- signo positivo = entrega tardia) se calcula solo si existen las dos fechas, si
--- no, aporta 0 al desvío y 0 al denominador 
+-- reparaciones, el desvio va solo si estan las dos fechas
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_hecho_reparacion
 AS
 BEGIN
@@ -462,12 +409,7 @@ BEGIN
 	GROUP BY t.id_tiempo, dl.id_local, dcb.id_categoria_bicicleta, re.id_rango_etario;
 END
 GO
--- Carga los ingresos de reparación por tipo con dos SELECT unidos (UNION ALL, sin
--- solapamiento porque difieren en el tipo de ingreso). Mes y local son los de la
--- reparación. Mano de Obra = suma de precio_mano_obra; Repuestos = suma de los
--- subtotales de Reparacion_Repuesto. Reparacion.total (12.353 reparaciones) y
--- precio_repuestos (7.875 reparaciones) no coinciden con estas sumas; el modelo usa
--- el detalle y no se corrige ningún dato (Estrategia, inconsistencias 10 y 11)
+-- mano de obra + repuestos, desde el detalle porque el total no coincide
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_hecho_reparacion_ingreso
 AS
 BEGIN
@@ -495,7 +437,7 @@ BEGIN
 END
 GO
 
--- Carga los repuestos usados por categoría. Mes y local son los de la reparación
+-- repuestos por categoria
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_hecho_reparacion_repuesto
 AS
 BEGIN
@@ -519,11 +461,7 @@ BEGIN
 END
 GO
 
--- Carga el hecho de compras desde Detalle_Compra. Local = el del empleado.
--- cantidad_compras cuenta compras distintas con al menos un renglón de ese tipo;
--- importe suma el subtotal calculado (cantidad * precio_unitario). En las 36 compras
--- Compra.monto_total es menor que esa suma entre 6,29 y 10,51, el modelo usa el
--- detalle y no se corrige ningún dato (Estrategia, inconsistencia 9)
+-- compras, desde el detalle porque el monto_total da menos
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_hecho_compra
 AS
 BEGIN
@@ -547,8 +485,7 @@ BEGIN
 END
 GO
 
--- Ejecuta toda la carga del modelo BI en orden (dimensiones y después hechos)
--- dentro de una transacción: si algún paso falla, se deshace todo y se informa el error
+-- corre toda la carga, si algo falla vuelve todo atras
 CREATE PROCEDURE LOS_BICIBANDIDOS.BI_migrar_todo
 AS
 BEGIN
@@ -578,22 +515,14 @@ BEGIN
 END
 GO
 
-----------------------------------------------------------------------
 -- 6. CARGA DEL MODELO BI
------------------------------------------------------------------
 
--- Ejecuta la carga completa desde el modelo transaccional
 EXEC LOS_BICIBANDIDOS.BI_migrar_todo;
 GO
 
----------------------------------------------------------------------------
--- 7. VISTAS consultas directas sobre los hechos, sin ORDER BY porque una vista
---    no lo admite. Promedios y porcentajes como
---    SUM y SUM con NULLIF en el denominador y operandos decimales
-----------------------------------------------------------------------
+-- 7. VISTAS (sin ORDER BY, no lo admite)
 
--- Vista 1: facturación total mensual en ventas de cada local (suma de subtotales:
--- la misma fuente que usan las vistas 2, 3 y 11)
+-- 1: facturacion mensual por local
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_01_Facturacion_Ventas_Mensual_Local
 AS
 	SELECT
@@ -605,9 +534,7 @@ AS
 	GROUP BY t.anio, t.mes, l.nombre;
 GO
 
--- Vista 2: ticket promedio mensual por tipo de producto y rango etario.
--- Ticket de un tipo = suma de subtotales de ese tipo / ventas que incluyen ese tipo
--- (una venta mixta aporta a cada tipo solo lo que gastó en él: no hay doble conteo)
+-- 2: ticket promedio por tipo y rango etario
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_02_Ticket_Promedio_Tipo_Producto_Rango_Etario
 AS
 	SELECT
@@ -622,9 +549,7 @@ AS
 	GROUP BY t.anio, t.mes, tp.descripcion, re.descripcion;
 GO
 
--- Vista 3: porcentaje de ventas trimestrales por tipo de producto en cada local.
--- Principal sobre importe (facturación); se agrega el porcentaje sobre unidades.
--- El denominador es el total del trimestre y local (SUM ... OVER), así suma 100
+-- 3: % de ventas por tipo, por trimestre y local
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_03_Porcentaje_Ventas_Trimestral_Tipo_Producto_Local
 AS
 	SELECT
@@ -644,8 +569,7 @@ AS
 	GROUP BY t.anio, t.trimestre, l.nombre, tp.descripcion;
 GO
 
--- Vista 4: promedio de horas de alquiler por local y mes.
--- Solo alquileres con devolución real (horas / cantidad_con_devolucion)
+-- 4: promedio de horas de alquiler
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_04_Promedio_Horas_Alquiler_Local_Mes
 AS
 	SELECT
@@ -658,8 +582,7 @@ AS
 	GROUP BY t.anio, t.mes, l.nombre;
 GO
 
--- Vista 5: top 5 categorías de bicicleta más alquiladas por año (por cantidad de
--- alquileres). ROW_NUMBER por año con desempate por descripción para que sea determinista
+-- 5: top 5 categorias mas alquiladas por año
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_05_Top5_Categorias_Bicicleta_Alquiladas_Anual
 AS
 	WITH ranking AS (
@@ -678,9 +601,7 @@ AS
 	WHERE posicion <= 5;
 GO
 
--- Vista 6: desvío promedio de reparaciones en días por local y trimestre.
--- Con signo (positivo = se entregó después de lo estimado); se agrega el promedio
--- en valor absoluto. Solo reparaciones con fecha estimada y real
+-- 6: desvio promedio en dias, positivo = se entrego tarde
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_06_Desvio_Promedio_Reparaciones_Local_Trimestre
 AS
 	SELECT
@@ -694,8 +615,7 @@ AS
 	GROUP BY t.anio, t.trimestre, l.nombre;
 GO
 
--- Vista 7: ranking de categorías de repuesto más utilizadas por mes (por unidades).
--- RANK por mes: las categorías empatadas comparten posición
+-- 7: ranking de repuestos por mes
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_07_Ranking_Categorias_Repuesto_Mensual
 AS
 	SELECT
@@ -709,9 +629,7 @@ AS
 	GROUP BY t.anio, t.mes, cr.descripcion;
 GO
 
--- Vista 8: porcentaje de facturación de reparaciones por tipo de ingreso (mano de
--- obra / repuestos) por trimestre. Denominador = facturación de reparaciones del
--- trimestre (la misma fuente que usa la vista 11), así los dos porcentajes suman 100
+-- 8: % mano de obra / repuestos
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_08_Porcentaje_Facturacion_Reparaciones_Tipo_Ingreso_Trimestre
 AS
 	SELECT
@@ -726,8 +644,7 @@ AS
 	GROUP BY t.anio, t.trimestre, ti.descripcion;
 GO
 
--- Vista 9: promedio de unidades compradas por tipo de producto por trimestre.
--- Por compra: unidades del tipo / compras que incluyen ese tipo
+-- 9: promedio de unidades por compra
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_09_Promedio_Unidades_Compradas_Tipo_Producto_Trimestre
 AS
 	SELECT
@@ -741,8 +658,7 @@ AS
 	GROUP BY t.anio, t.trimestre, tp.descripcion;
 GO
 
--- Vista 10: importe total de compras mensuales por local (suma de cantidad *
--- precio_unitario: la misma fuente que usa la vista 9)
+-- 10: total de compras por local
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_10_Compras_Mensual_Local
 AS
 	SELECT
@@ -754,9 +670,7 @@ AS
 	GROUP BY t.anio, t.mes, l.nombre;
 GO
 
--- Vista 11: facturación mensual del negocio (ventas + alquileres + reparaciones)
--- por local. UNION ALL de los hechos de venta, alquiler e ingresos de reparación con una columna por línea
--- (0 en las otras, nunca NULL) y suma por mes y local
+-- 11: facturacion total del negocio por mes y local
 CREATE VIEW LOS_BICIBANDIDOS.BI_Vista_11_Facturacion_Negocio_Mensual_Local
 AS
 	SELECT
